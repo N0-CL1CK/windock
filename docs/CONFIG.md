@@ -1,0 +1,35 @@
+# Arquivo de configuração
+
+Local: `%APPDATA%\macos-gui\config.toml`. A variável `MACOS_GUI_CONFIG` aponta para outro arquivo.
+
+A dock só lê; quem grava é a janela de configurações, que muda apenas os campos alterados e não preserva comentários. O arquivo é opcional, assim como cada campo. Mudanças valem na hora; um arquivo inválido é ignorado e os valores atuais continuam.
+
+```toml
+[dock]
+icon_size = 56        # tamanho do ícone em repouso, 24 a 128
+magnification = true  # ampliar ao passar o mouse
+magnified_size = 100  # tamanho máximo ampliado, até 200
+opacity = 0.5         # opacidade do fundo, 0 a 1
+bottom_margin = 6     # distância até a borda inferior, 0 a 64
+show_labels = true    # nome do app acima do ícone
+auto_hide = false     # esconder a dock; encostar na borda inferior a traz de volta
+reserve_space = true  # janelas maximizadas terminam acima da dock (sem efeito com auto_hide)
+replace_taskbar = true # esconder a barra de tarefas do Windows
+minimize_effect = true # efeito magic lamp ao minimizar e ao restaurar pela dock
+
+[bar]
+enabled = true        # barra superior
+opacity = 0.7         # opacidade do fundo, 0 a 1
+show_date = true      # data ao lado da hora
+show_seconds = false  # segundos no relógio
+island = true         # ilha dinâmica no centro da barra
+
+[appearance]
+font = "Segoe UI"     # fonte da interface
+```
+
+A fonte é procurada na pasta `fonts`, ao lado deste arquivo, e depois entre as do Windows. Se não existir, vale a Segoe UI. Um arquivo novo na pasta só é visto ao trocar de fonte ou ao reabrir o programa. Famílias separadas para textos e títulos, como `SF Pro Text` e `SF Pro Display`, são escolhidas pelo tamanho: use `SF Pro`.
+
+A lista de apps fixados fica em `pins.toml`, na mesma pasta. Só a dock grava esse arquivo.
+
+Tamanhos em pixels a 100% de escala. Padrões e limites reais: [src/config.rs](../src/config.rs).

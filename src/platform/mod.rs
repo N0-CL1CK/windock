@@ -1,0 +1,32 @@
+pub mod appbar;
+pub mod appearance;
+pub mod audio;
+pub mod autostart;
+pub mod bluetooth;
+pub mod brightness;
+pub mod events;
+pub mod media;
+pub mod network;
+pub mod notifications;
+pub mod power;
+pub mod shared;
+pub mod shell;
+pub mod taskbar;
+pub mod thumbnail;
+pub mod trash;
+pub mod tray;
+pub mod windows;
+
+/// Inicia os serviços que alimentam a barra. Nenhum deles bloqueia.
+pub fn start_services() {
+    appearance::start();
+    power::start();
+    network::start();
+    audio::start();
+    brightness::start();
+    media::start();
+    bluetooth::start();
+    notifications::start();
+    tray::start();
+    trash::start();
+}
