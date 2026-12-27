@@ -5,7 +5,7 @@ Atualizado em 2026-12-27. Etapas 1 a 5 concluídas.
 ## Funciona
 
 - **Dock:** ampliação, menu, fixar, arrastar, ocultação automática e espaço reservado. A dock e o menu acompanham o tema claro ou escuro.
-- **Ícones próprios:** PNG, ICO ou ICNS na pasta `icons`, com o nome do app.
+- **Ícones próprios:** PNG, ICO ou ICNS na pasta `icons`, com o nome do app e, se quiser, um para cada tema.
 - **Magic lamp:** ao minimizar a janela ativa de qualquer forma e ao restaurar clicando na dock.
 - **Lixeira:** esvaziar pelo menu, com a pergunta do Windows. O ícone acompanha cheia ou vazia.
 - **Barra superior:** menu do sistema, app ativo, bandeja, rede, som, notificações e relógio. Some em tela cheia e desce as janelas cujo título ficou sob ela. Parar o mouse sobre um ícone mostra o nome dele.

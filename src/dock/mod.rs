@@ -491,6 +491,9 @@ impl Dock {
 
     fn update_look(&mut self) {
         let before = std::mem::replace(&mut self.look, Look::current());
+        if before.dark != self.look.dark {
+            return self.reload_icons();
+        }
         if before.trash_full != self.look.trash_full
             && let Some(surface) = &self.surface
             && let Some(trash) = self.items.iter_mut().find(|item| item.kind == Kind::Trash)
@@ -878,7 +881,7 @@ impl Dock {
         crate::bar::uncover(self.items.iter().flat_map(|item| item.windows.iter().copied()));
     }
 
-    /// A pasta de ícones do usuário mudou.
+    /// A pasta de ícones do usuário ou o tema mudou.
     fn reload_icons(&mut self) {
         if let Some(surface) = &self.surface {
             for item in &mut self.items {

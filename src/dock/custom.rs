@@ -11,13 +11,14 @@ use std::path::{Path, PathBuf};
 const MAX_PIXELS: u32 = 320;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// Ícone do primeiro nome que tiver um arquivo que possa ser lido.
-pub fn icon(names: &[&str]) -> Option<IconPixels> {
+/// Ícone do primeiro nome que tiver um arquivo que possa ser lido. O do tema atual, como em
+/// `Brave dark.png`, vem antes do que serve para os dois.
+pub fn icon(names: &[&str], dark: bool) -> Option<IconPixels> {
     let files: Vec<PathBuf> = std::fs::read_dir(config::icons_folder())
         .ok()?
         .filter_map(|entry| Some(entry.ok()?.path()))
         .collect();
-    names.iter().filter(|name| !name.is_empty()).find_map(|name| {
+    candidates(names, dark).iter().find_map(|name| {
         matching(&files, name).find_map(|path| {
             let icon = read(path);
             if icon.is_none() {
@@ -26,6 +27,12 @@ pub fn icon(names: &[&str]) -> Option<IconPixels> {
             icon
         })
     })
+}
+
+fn candidates(names: &[&str], dark: bool) -> Vec<String> {
+    let theme = if dark { "dark" } else { "light" };
+    let names = names.iter().filter(|name| !name.is_empty());
+    names.flat_map(|name| [format!("{name} {theme}"), name.to_string()]).collect()
 }
 
 fn matching<'a>(files: &'a [PathBuf], name: &str) -> impl Iterator<Item = &'a PathBuf> {
@@ -79,6 +86,14 @@ mod tests {
         assert_eq!(found("lixeira cheia"), Some(&files[1]));
         assert_eq!(found("Lixeira"), None);
         assert_eq!(found("vs.code"), Some(&files[2]));
+    }
+
+    #[test]
+    fn theme_comes_before_the_common_icon() {
+        let names = ["Lixeira cheia", "", "Lixeira"];
+        let dark = ["Lixeira cheia dark", "Lixeira cheia", "Lixeira dark", "Lixeira"];
+        assert_eq!(candidates(&names, true), dark);
+        assert_eq!(candidates(&["Brave"], false), ["Brave light", "Brave"]);
     }
 
     fn png(width: u32) -> Vec<u8> {

@@ -6,7 +6,7 @@ use super::{
     pins::{self, Pin},
 };
 use crate::{
-    platform::{shell, trash, windows::AppIdentity},
+    platform::{appearance, shell, trash, windows::AppIdentity},
     render::{Label, Surface},
 };
 use std::{path::Path, time::Instant};
@@ -80,7 +80,7 @@ impl Item {
             return;
         }
         // O caminho do ícone pode mudar quando o app se atualiza.
-        self.icon = custom::icon(&self.icon_names())
+        self.icon = custom::icon(&self.icon_names(), appearance::state().dark)
             .or_else(|| shell::icon(&self.icon_source, ICON_PIXELS))
             .or_else(|| shell::icon(&self.target, ICON_PIXELS))
             .and_then(|pixels| surface.bitmap(&pixels).ok());
