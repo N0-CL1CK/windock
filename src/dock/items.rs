@@ -1,14 +1,15 @@
 //! Itens da dock: apps fixados, apps abertos e Lixeira.
 
 use super::{
+    custom,
     layout::Slot,
     pins::{self, Pin},
 };
 use crate::{
-    platform::{shell, windows::AppIdentity},
+    platform::{shell, trash, windows::AppIdentity},
     render::{Label, Surface},
 };
-use std::time::Instant;
+use std::{path::Path, time::Instant};
 use windows::Win32::{Foundation::HWND, Graphics::Direct2D::ID2D1Bitmap1};
 
 const ICON_PIXELS: i32 = 256;
@@ -79,10 +80,21 @@ impl Item {
             return;
         }
         // O caminho do ícone pode mudar quando o app se atualiza.
-        self.icon = shell::icon(&self.icon_source, ICON_PIXELS)
+        self.icon = custom::icon(&self.icon_names())
+            .or_else(|| shell::icon(&self.icon_source, ICON_PIXELS))
             .or_else(|| shell::icon(&self.target, ICON_PIXELS))
             .and_then(|pixels| surface.bitmap(&pixels).ok());
         self.label = surface.label(&self.name, label_size).ok();
+    }
+
+    /// Nomes de arquivo aceitos na pasta de ícones, por preferência.
+    fn icon_names(&self) -> Vec<&str> {
+        let program = |path| Path::new(path).file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
+        match self.kind {
+            Kind::Trash if trash::is_full() => vec!["Lixeira cheia", "Lixeira"],
+            Kind::Trash => vec!["Lixeira"],
+            _ => vec![&self.name, program(&self.key), program(&self.icon_source)],
+        }
     }
 
     fn from_pin(pin: Pin) -> Self {
@@ -262,6 +274,13 @@ mod tests {
         assert_eq!(items[0].windows.len(), 2);
         assert_eq!((items[1].kind, items[1].key.as_str()), (Kind::Running, "c:\\b.exe"));
         assert_eq!(items[2].kind, Kind::Separator);
+    }
+
+    #[test]
+    fn icon_can_be_named_after_the_app_or_the_program() {
+        let item =
+            |key: &str| Item::new(Kind::Pinned, "Brave".into(), key.into(), "C:\\x\\Atalho.lnk".into());
+        assert_eq!(item("c:\\x\\brave.exe").icon_names(), ["Brave", "brave", "Atalho"]);
     }
 
     #[test]

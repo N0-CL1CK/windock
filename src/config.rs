@@ -176,15 +176,23 @@ pub fn fonts_folder() -> PathBuf {
     path().with_file_name("fonts")
 }
 
-/// Chama `changed` quando algo muda na pasta da configuração.
+/// Pasta com os ícones que o usuário escolheu para a dock.
+pub fn icons_folder() -> PathBuf {
+    path().with_file_name("icons")
+}
+
+/// Pasta deste arquivo.
+pub fn folder() -> PathBuf {
+    path().parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Cria `folder`, se faltar, e chama `changed` quando algo muda nela.
 /// A thread fica bloqueada no sistema, sem consumir CPU.
-pub fn watch(changed: impl Fn() + Send + 'static) {
+pub fn watch(folder: PathBuf, changed: impl Fn() + Send + 'static) {
     std::thread::spawn(move || unsafe {
-        let path = path();
-        let Some(folder) = path.parent() else { return };
-        let _ = std::fs::create_dir_all(folder);
+        let _ = std::fs::create_dir_all(&folder);
         let filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE;
-        let Ok(handle) = FindFirstChangeNotificationW(&HSTRING::from(folder), false, filter) else {
+        let Ok(handle) = FindFirstChangeNotificationW(&HSTRING::from(folder.as_path()), false, filter) else {
             return;
         };
         while WaitForSingleObject(handle, INFINITE) == WAIT_OBJECT_0 {

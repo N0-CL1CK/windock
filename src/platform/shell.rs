@@ -220,6 +220,24 @@ fn trim(icon: IconPixels) -> IconPixels {
     }
 }
 
+/// Deixa a imagem quadrada e tira a margem vazia, que os ícones do Mac trazem, para ela ficar
+/// do tamanho das outras.
+pub fn fit(image: IconPixels) -> IconPixels {
+    let (width, height) = (image.width as usize, image.height as usize);
+    let side = width.max(height);
+    let (x, y) = ((side - width) / 2, (side - height) / 2);
+    let mut data = vec![0u8; side * side * 4];
+    for (row, line) in image.data.chunks_exact(width * 4).enumerate() {
+        let start = ((y + row) * side + x) * 4;
+        data[start..start + line.len()].copy_from_slice(line);
+    }
+    let icon = IconPixels { width: side as u32, height: side as u32, data };
+    match content_square(&icon, |p| p[3] > 8) {
+        Some((x, y, side)) => crop(&icon, x, y, side),
+        None => icon,
+    }
+}
+
 /// O Windows põe o ícone de apps empacotados sobre uma placa quadrada de cor única.
 /// Aproxima o desenho e arredonda a placa, para combinar com os demais ícones.
 fn reshape_plate(icon: IconPixels) -> IconPixels {
@@ -295,6 +313,21 @@ mod tests {
         assert_eq!((icon.width, icon.height), (4, 4));
         assert_eq!(icon.data.len(), 4 * 4 * 4);
         assert_eq!(icon.data.chunks(4).filter(|p| p[3] == 255).count(), 8);
+    }
+
+    #[test]
+    fn custom_image_becomes_square_without_margin() {
+        // 10 x 4, com o desenho nas colunas 2 a 7.
+        let mut data = vec![0u8; 10 * 4 * 4];
+        for y in 0..4 {
+            for x in 2..8 {
+                data[(y * 10 + x) * 4 + 3] = 255;
+            }
+        }
+        let icon = fit(IconPixels { width: 10, height: 4, data });
+        assert_eq!((icon.width, icon.height, icon.data.len()), (6, 6, 6 * 6 * 4));
+        assert_eq!(icon.data.chunks(4).filter(|p| p[3] == 255).count(), 24);
+        assert_eq!((icon.data[3], icon.data[6 * 4 + 3]), (0, 255));
     }
 
     #[test]

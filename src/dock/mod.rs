@@ -1,5 +1,6 @@
 //! Janelas, mensagens e animação da dock.
 
+mod custom;
 mod items;
 mod layout;
 mod menu;
@@ -38,13 +39,16 @@ const MSG_FOREGROUND_MOVED: u32 = WM_APP + 2;
 const MSG_CONFIG: u32 = WM_APP + 3;
 const MSG_APPBAR: u32 = WM_APP + 4;
 const MSG_MINIMIZED: u32 = WM_APP + 5;
+const MSG_ICONS: u32 = WM_APP + 6;
 
 const TIMER_WINDOWS: usize = 1;
 const TIMER_FULLSCREEN: usize = 2;
 const TIMER_CONFIG: usize = 3;
 const TIMER_GEOMETRY: usize = 4;
 const TIMER_HIDE: usize = 5;
-const TIMER_COUNT: usize = 6;
+const TIMER_ICONS: usize = 6;
+/// Um a mais que o último: é o tamanho da lista de temporizadores.
+const TIMER_COUNT: usize = 7;
 
 const LABEL_SIZE: f32 = 13.0;
 /// Espaço acima do ícone para o pulo e o nome do app.
@@ -194,9 +198,11 @@ pub fn open(config: Config, bar: HWND) -> Result<()> {
             minimized: MSG_MINIMIZED,
         });
         let target = input.0 as isize;
-        config::watch(move || {
-            let _ = PostMessageW(Some(HWND(target as _)), MSG_CONFIG, WPARAM(0), LPARAM(0));
-        });
+        for (folder, message) in [(config::folder(), MSG_CONFIG), (config::icons_folder(), MSG_ICONS)] {
+            config::watch(folder, move || {
+                let _ = PostMessageW(Some(HWND(target as _)), message, WPARAM(0), LPARAM(0));
+            });
+        }
         Ok(())
     }
 }
@@ -293,6 +299,7 @@ unsafe extern "system" fn input_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         }
         MSG_FOREGROUND_MOVED => drop(with_dock(|dock| dock.schedule(TIMER_FULLSCREEN, 200))),
         MSG_CONFIG => drop(with_dock(|dock| dock.schedule(TIMER_CONFIG, 120))),
+        MSG_ICONS => drop(with_dock(|dock| dock.schedule(TIMER_ICONS, 300))),
         MSG_APPBAR | WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => {
             with_dock(|dock| dock.schedule(TIMER_GEOMETRY, 150));
         }
@@ -809,6 +816,7 @@ impl Dock {
             TIMER_WINDOWS => self.refresh_windows(),
             TIMER_FULLSCREEN => self.update_visibility(),
             TIMER_CONFIG => self.reload_config(),
+            TIMER_ICONS => self.reload_icons(),
             TIMER_GEOMETRY => self.check_geometry(),
             TIMER_HIDE if self.cursor.is_none() => {
                 self.keep_open = false;
@@ -868,6 +876,16 @@ impl Dock {
             }
         }
         crate::bar::uncover(self.items.iter().flat_map(|item| item.windows.iter().copied()));
+    }
+
+    /// A pasta de ícones do usuário mudou.
+    fn reload_icons(&mut self) {
+        if let Some(surface) = &self.surface {
+            for item in &mut self.items {
+                item.load_graphics(surface, LABEL_SIZE * self.scale);
+            }
+        }
+        self.dirty = true;
     }
 
     fn reload_config(&mut self) {

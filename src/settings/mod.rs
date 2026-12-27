@@ -48,7 +48,7 @@ pub fn run() -> Result<()> {
     }
     appearance::start();
     let hwnd = ui::create(Kind::Window(TITLE), Box::new(Settings::open()))?;
-    config::watch(|| {
+    config::watch(config::folder(), || {
         CHANGED.store(true, Ordering::Relaxed);
         ui::post_wake();
     });

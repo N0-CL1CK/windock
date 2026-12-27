@@ -30,6 +30,8 @@ font = "Segoe UI"     # fonte da interface
 
 A fonte é procurada na pasta `fonts`, ao lado deste arquivo, e depois entre as do Windows. Se não existir, vale a Segoe UI. Um arquivo novo na pasta só é visto ao trocar de fonte ou ao reabrir o programa. Famílias separadas para textos e títulos, como `SF Pro Text` e `SF Pro Display`, são escolhidas pelo tamanho: use `SF Pro`.
 
+Ícones próprios da dock ficam na pasta `icons`, também ao lado deste arquivo, em PNG, ICO ou ICNS. O nome do arquivo é o nome que a dock mostra (`Brave.png`) ou o do programa (`brave.png`). A Lixeira usa `Lixeira` e, se houver, `Lixeira cheia`. A margem vazia é cortada, e a dock atualiza na hora.
+
 A lista de apps fixados fica em `pins.toml`, na mesma pasta. Só a dock grava esse arquivo.
 
 Tamanhos em pixels a 100% de escala. Padrões e limites reais: [src/config.rs](../src/config.rs).
