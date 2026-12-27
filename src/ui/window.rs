@@ -4,7 +4,10 @@ use super::{
     Input, Requests, Ui,
     widgets::{TITLE_BAR, TITLE_BUTTONS, TitleButton},
 };
-use crate::{platform::appearance, render::Surface};
+use crate::{
+    platform::appearance,
+    render::{self, Surface},
+};
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -258,6 +261,8 @@ impl Host {
         let mut button = None;
         for _ in 0..MAX_PASSES {
             let (width, height) = (self.rect.right - self.rect.left, self.rect.bottom - self.rect.top);
+            // Uma janela só aceita uma composição por vez: solte a antiga antes.
+            self.surface.take_if(|surface| !surface.is_current());
             if self.surface.is_none() {
                 self.surface = Some(Surface::new(hwnd, width as u32, height as u32)?);
             }
@@ -391,6 +396,11 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
             WM_ACTIVATE if wparam.0 & 0xffff == 0 && role(hwnd) == ROLE_POPOVER => close(hwnd),
             WM_KEYDOWN if wparam.0 == VK_ESCAPE.0 as usize && role(hwnd) == ROLE_POPOVER => close(hwnd),
             WM_CLOSE if role(hwnd) == ROLE_WINDOW => close(hwnd),
+            // No processo da dock, quem cuida disso é ela.
+            WM_DWMCOMPOSITIONCHANGED if role(hwnd) == ROLE_WINDOW => {
+                render::reset();
+                wake();
+            }
             WM_NCHITTEST if role(hwnd) == ROLE_WINDOW => {
                 let mut point = screen_point(lparam);
                 let _ = ScreenToClient(hwnd, &mut point);

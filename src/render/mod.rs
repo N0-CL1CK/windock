@@ -48,6 +48,12 @@ pub fn shutdown() {
     GPU.set(None);
 }
 
+/// O gerenciador de janelas do Windows reiniciou e esqueceu o conteúdo de todas as janelas, sem que
+/// desenhar passe a dar erro. As superfícies atuais deixam de valer; veja `Surface::is_current`.
+pub fn reset() {
+    GPU.set(None);
+}
+
 /// Solta uma imagem que não será mais usada.
 pub fn forget_image(key: &str) {
     if let Some(gpu) = GPU.with_borrow(Clone::clone) {
@@ -210,6 +216,11 @@ impl Surface {
             let brush = context.CreateSolidColorBrush(&color(0.0, 0.0, 0.0, 1.0), None)?;
             Ok(Self { context, brush, gpu, window: None })
         }
+    }
+
+    /// Se ainda vale. Uma superfície de um dispositivo descartado não aparece mais na tela.
+    pub fn is_current(&self) -> bool {
+        GPU.with_borrow(|current| current.as_ref().is_some_and(|gpu| Rc::ptr_eq(gpu, &self.gpu)))
     }
 
     /// Desenha um quadro e espera a atualização do monitor.

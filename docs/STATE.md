@@ -22,6 +22,7 @@ Atualizado em 2026-12-27. Etapas 1 a 5 concluídas.
 
 ## Escrito, mas não testado de verdade
 
+- Refazer o desenho depois de o gerenciador de janelas do Windows cair (testado só com o aviso simulado).
 - Suspender, reiniciar, desligar, bloquear e sair da conta.
 - Próxima e anterior nos controles de música (tocar e pausar foram testados).
 - Clique em "Limpar tudo" na tela: a remoção em lote foi testada, só com notificações de teste.

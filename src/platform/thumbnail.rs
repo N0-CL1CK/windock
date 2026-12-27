@@ -21,6 +21,9 @@ use windows::core::{BOOL, Result, w};
 /// Inclui o conteúdo desenhado pela placa de vídeo. Falta no crate `windows`.
 const PW_RENDERFULLCONTENT: PRINT_WINDOW_FLAGS = PRINT_WINDOW_FLAGS(2);
 
+/// À esquerda de qualquer monitor.
+const OFF_SCREEN: i32 = -40_000;
+
 /// Onde uma janela estava antes de minimizar.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Frame {
@@ -182,11 +185,19 @@ pub struct Thumbnail {
 }
 
 impl Thumbnail {
-    /// Ainda escondida.
+    /// Fora da tela, mas nunca escondida. O Windows só cria a imagem da miniatura quando a janela que
+    /// a hospeda já foi mostrada; sem ela, o gerenciador de janelas dele cai (`udwm.dll`,
+    /// `GetSurfaceFromThumbnail`) se animar a janela de origem.
     fn prepare(source: HWND) -> Result<Self> {
-        let host = layer(None, RECT { right: 1, bottom: 1, ..Default::default() })?;
+        let (left, top) = (OFF_SCREEN, 0);
+        let host = layer(None, RECT { left, top, right: left + 1, bottom: top + 1 })?;
         let mut thumbnail = Self { source, host, id: 0 };
-        thumbnail.id = unsafe { DwmRegisterThumbnail(host, source)? };
+        unsafe {
+            let _ = ShowWindow(host, SW_SHOWNOACTIVATE);
+            // Espera o gerenciador de janelas saber que ela está à vista.
+            DwmFlush()?;
+            thumbnail.id = DwmRegisterThumbnail(host, source)?;
+        }
         Ok(thumbnail)
     }
 
@@ -195,7 +206,7 @@ impl Thumbnail {
         let ready = KNOWN.with_borrow_mut(|known| known.standby.take_if(|ready| ready.source == source));
         let thumbnail = ready.map_or_else(|| Self::prepare(source), Ok)?;
         let RECT { left, top, right, bottom } = frame.visible;
-        let left = if on_screen { left } else { -40_000 };
+        let left = if on_screen { left } else { OFF_SCREEN };
         thumbnail.fit(frame)?;
         let (width, height) = (right - frame.visible.left, bottom - top);
         let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
@@ -274,6 +285,49 @@ impl Drop for Thumbnail {
                 let _ = DwmUnregisterThumbnail(self.id);
             }
             let _ = DestroyWindow(self.host);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Prepara a miniatura de uma janela vermelha, minimiza a janela e copia a imagem.
+    /// `cargo test -- --ignored real_thumbnail`
+    #[test]
+    #[ignore]
+    fn real_thumbnail() {
+        unsafe {
+            let (style, class) = (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Static"));
+            let title = w!("macos-gui-teste");
+            let source =
+                CreateWindowExW(style, class, title, WS_POPUP, 40, 200, 120, 80, None, None, None, None)
+                    .unwrap();
+            set_transitions(source, false);
+            let _ = ShowWindow(source, SW_SHOWNOACTIVATE);
+            let context = GetDC(Some(source));
+            let red = CreateSolidBrush(COLORREF(0x0000ff));
+            FillRect(context, &RECT { right: 120, bottom: 80, ..Default::default() }, red);
+            ReleaseDC(Some(source), context);
+            let _ = GdiFlush();
+            DwmFlush().unwrap();
+
+            let frame = read_frame(source).unwrap();
+            let ready = Thumbnail::prepare(source).unwrap();
+            assert!(IsWindowVisible(ready.host).as_bool());
+            KNOWN.with_borrow_mut(|known| known.standby = Some(ready));
+            let _ = ShowWindow(source, SW_SHOWMINNOACTIVE);
+            let above = layer(None, RECT::default()).unwrap();
+            let shown = Thumbnail::show(source, frame, above, false).unwrap();
+            let image = shown.capture(frame).unwrap();
+            let middle = ((image.height / 2 * image.width + image.width / 2) * 4) as usize;
+            println!("{}x{} {:?}", image.width, image.height, &image.data[middle..middle + 4]);
+            assert_eq!(image.data[middle..middle + 4], [0, 0, 255, 255]);
+            drop(shown);
+            let _ = DestroyWindow(above);
+            let _ = DestroyWindow(source);
+            let _ = DeleteObject(red.into());
         }
     }
 }

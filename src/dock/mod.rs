@@ -15,7 +15,8 @@ use crate::{
         appearance, events, shell, taskbar, thumbnail, toast, trash, windows as apps,
     },
     popover::{self, Panel},
-    render::{Style, Surface},
+    render::{self, Style, Surface},
+    ui,
 };
 use items::{Item, Kind};
 use layout::{Cursor, Layout, Metrics};
@@ -315,6 +316,12 @@ unsafe extern "system" fn input_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
             with_dock(Dock::shutdown);
             unsafe { PostQuitMessage(0) }
         }
+        WM_DWMCOMPOSITIONCHANGED => {
+            lamp::close();
+            render::reset();
+            ui::wake();
+            with_dock(|dock| dock.schedule(TIMER_GEOMETRY, 150));
+        }
         _ if msg == taskbar_created() => drop(with_dock(Dock::explorer_restarted)),
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
@@ -455,6 +462,7 @@ impl Dock {
     fn check_geometry(&mut self) {
         self.check_bars();
         let current = self.read_geometry();
+        self.surface.take_if(|surface| !surface.is_current());
         if self.surface.is_none() || current.is_ok_and(|geometry| geometry != self.geometry) {
             self.rebuild_or_retry();
         }
