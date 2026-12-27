@@ -26,7 +26,15 @@ pub enum Panel {
 const GAP: f32 = 6.0;
 
 thread_local! {
-    static OPEN: Cell<Option<(Panel, isize)>> = const { Cell::new(None) };
+    static OPEN: Cell<Option<Open>> = const { Cell::new(None) };
+}
+
+#[derive(Clone, Copy)]
+struct Open {
+    panel: Panel,
+    window: isize,
+    /// Barra de onde ele desceu.
+    bar: Option<usize>,
 }
 
 /// Avisa quando o painel fecha sozinho.
@@ -42,7 +50,7 @@ impl View for Tracked {
     fn closed(&mut self, hwnd: HWND) {
         self.view.closed(hwnd);
         // Outro painel pode já ter tomado o lugar deste.
-        if OPEN.get().is_some_and(|(_, open)| open == hwnd.0 as isize) {
+        if OPEN.get().is_some_and(|open| open.window == hwnd.0 as isize) {
             OPEN.set(None);
         }
         ui::wake();
@@ -50,7 +58,12 @@ impl View for Tracked {
 }
 
 pub fn is_open(panel: Panel) -> bool {
-    OPEN.get().is_some_and(|(open, _)| open == panel)
+    OPEN.get().is_some_and(|open| open.panel == panel)
+}
+
+/// O painel aberto por esta barra.
+pub fn open_on(bar: usize) -> Option<Panel> {
+    OPEN.get().filter(|open| open.bar == Some(bar)).map(|open| open.panel)
 }
 
 pub fn any_open() -> bool {
@@ -63,27 +76,32 @@ pub fn close() {
 
 /// Fecha e passa o foco para `next`.
 pub fn close_to(next: HWND) {
-    if let Some((_, hwnd)) = OPEN.take() {
-        ui::close_to(HWND(hwnd as _), next);
+    if let Some(open) = OPEN.take() {
+        ui::close_to(HWND(open.window as _), next);
     }
 }
 
 /// Abre um painel em `rect`, em pixels da tela, no lugar do que estiver aberto.
 pub fn open(panel: Panel, view: Box<dyn View>, rect: RECT, scale: f32) -> Option<HWND> {
+    open_from(None, panel, view, rect, scale)
+}
+
+fn open_from(bar: Option<usize>, panel: Panel, view: Box<dyn View>, rect: RECT, scale: f32) -> Option<HWND> {
     close();
     let hwnd = ui::create(Kind::Popover, Box::new(Tracked { view })).ok()?;
     ui::set_bounds(hwnd, rect, scale);
-    OPEN.set(Some((panel, hwnd.0 as isize)));
+    OPEN.set(Some(Open { panel, window: hwnd.0 as isize, bar }));
     ui::show(hwnd, true);
     ui::activate(hwnd);
     Some(hwnd)
 }
 
-/// Abre o painel sob a barra, centrado em `x` (pixels da tela), ou o fecha se já estiver aberto.
-pub fn toggle(panel: Panel, x: i32) {
-    let was_open = is_open(panel);
+/// Abre o painel sob a barra, centrado em `x` (pixels da tela), ou o fecha se já estiver aberto
+/// nela. Aberto em outra barra, ele muda para esta.
+pub fn toggle(panel: Panel, bar: usize, x: i32) {
+    let was_open = open_on(bar) == Some(panel);
     close();
-    let Some((bar, scale)) = crate::bar::bounds().filter(|_| !was_open) else { return };
+    let Some((area, scale)) = crate::bar::bounds(bar).filter(|_| !was_open) else { return };
     let (view, width): (Box<dyn View>, f32) = match panel {
         Panel::System => (Box::new(system_menu::SystemMenu::default()), system_menu::WIDTH),
         Panel::Calendar => (Box::new(calendar::Calendar::default()), calendar::WIDTH),
@@ -95,10 +113,10 @@ pub fn toggle(panel: Panel, x: i32) {
         Panel::DockMenu => return,
     };
     let (width, gap) = ((width * scale) as i32, (GAP * scale) as i32);
-    let left = (x - width / 2).min(bar.right - gap - width).max(bar.left + gap);
-    let top = bar.bottom + gap;
+    let left = (x - width / 2).min(area.right - gap - width).max(area.left + gap);
+    let top = area.bottom + gap;
     // A altura é provisória: o conteúdo informa a dele no primeiro desenho.
-    open(panel, view, RECT { left, top, right: left + width, bottom: top + 100 }, scale);
+    open_from(Some(bar), panel, view, RECT { left, top, right: left + width, bottom: top + 100 }, scale);
 }
 
 /// Linhas no fim de um painel que levam às configurações do Windows. Devolve a escolhida e

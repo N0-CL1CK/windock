@@ -22,7 +22,7 @@ enabled = true        # barra superior
 opacity = 0.7         # opacidade do fundo, 0 a 1
 show_date = true      # data ao lado da hora
 show_seconds = false  # segundos no relógio
-island = true         # ilha dinâmica no centro da barra
+island = true         # ilha dinâmica no centro da barra; esconde os avisos do Windows
 
 [appearance]
 font = "Segoe UI"     # fonte da interface

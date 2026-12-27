@@ -9,8 +9,7 @@ pub use crate::render::{Align, Style, color};
 pub use theme::Theme;
 pub use widgets::TITLE_BAR;
 pub use window::{
-    Kind, View, activate, bounds, close_to, create, frame, needs_frame, post_wake, set_bounds, show,
-    shutdown, wake,
+    Kind, View, activate, close_to, create, frame, needs_frame, post_wake, set_bounds, show, shutdown, wake,
 };
 
 use crate::{platform::shell::IconPixels, render::Surface};

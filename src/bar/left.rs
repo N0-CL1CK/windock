@@ -25,21 +25,21 @@ pub struct Left {
 }
 
 impl Left {
-    pub fn ui(&mut self, ui: &mut Ui<'_>) {
+    pub fn ui(&mut self, ui: &mut Ui<'_>, bar: usize) {
         if !std::mem::replace(&mut self.started, true) {
             active_changed();
         }
         let name = ACTIVE.with_borrow(|active| active.name.clone());
-        if let Some(center) = draw(ui, &name) {
-            popover::toggle(Panel::System, crate::bar::screen_x(center * ui.scale()));
+        if let Some(center) = draw(ui, &name, popover::open_on(bar) == Some(Panel::System)) {
+            super::toggle_panel(bar, Panel::System, center * ui.scale());
         }
     }
 }
 
 /// Devolve o centro do botão do menu quando ele é clicado.
-pub(super) fn draw(ui: &mut Ui<'_>, name: &str) -> Option<f32> {
+pub(super) fn draw(ui: &mut Ui<'_>, name: &str, menu_open: bool) -> Option<f32> {
     let menu = Rect::new(8.0, 3.0, 33.0, ui.height() - 6.0);
-    if popover::is_open(Panel::System) {
+    if menu_open {
         ui.fill(menu, 5.0, ui.theme.hover);
     }
     let clicked = ui.hot(menu, 5.0);

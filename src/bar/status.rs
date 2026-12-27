@@ -25,6 +25,8 @@ struct Readings {
     battery: Option<Battery>,
     sound: Option<audio::State>,
     network: network::State,
+    /// Painel aberto por esta barra.
+    open: Option<Panel>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -40,7 +42,7 @@ pub struct Status;
 
 impl Status {
     /// Desenha da direita para a esquerda a partir de `right` e devolve onde começou.
-    pub fn ui(&mut self, ui: &mut Ui<'_>, right: f32, config: &BarConfig) -> f32 {
+    pub fn ui(&mut self, ui: &mut Ui<'_>, bar: usize, right: f32, config: &BarConfig) -> f32 {
         let now = unsafe { GetLocalTime() };
         ui.wake_in(until_next_tick(&now, config.show_seconds));
         let readings = Readings {
@@ -49,11 +51,12 @@ impl Status {
             battery: power::state(),
             sound: audio::state(),
             network: network::state(),
+            open: popover::open_on(bar),
         };
         let (left, event) = draw(ui, right, &readings);
         match event {
             Some(Event::Open(panel, center)) => {
-                popover::toggle(panel, crate::bar::screen_x(center * ui.scale()));
+                super::toggle_panel(bar, panel, center * ui.scale());
             }
             Some(Event::Volume(steps)) => {
                 if let Some(sound) = readings.sound {
@@ -80,7 +83,7 @@ fn draw(ui: &mut Ui<'_>, right: f32, readings: &Readings) -> (f32, Option<Event>
         Rect::new(edge + 2.0, 3.0, width, height)
     };
     let button = |ui: &Ui<'_>, area: Rect, panel: Panel, event: &mut Option<Event>| {
-        if popover::is_open(panel) {
+        if readings.open == Some(panel) {
             ui.fill(area, 5.0, ui.theme.hover);
         }
         if ui.hot(area, 5.0) {
@@ -236,7 +239,7 @@ mod tests {
     impl View for Screen {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.fill(Rect::new(0.0, 0.0, ui.width(), ui.height()), 0.0, ui.theme.bar);
-            crate::bar::left::draw(ui, "Explorador de Arquivos");
+            crate::bar::left::draw(ui, "Explorador de Arquivos", false);
             draw(ui, ui.width() - 8.0, &self.0);
         }
     }
@@ -249,6 +252,7 @@ mod tests {
             battery: Some(Battery { percent: 76, charging: false }),
             sound: Some(audio::State { volume: 0.5, muted: false, device: String::new() }),
             network: network::State { connection: wifi, wifi: Some(true) },
+            open: None,
         }
     }
 

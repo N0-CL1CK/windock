@@ -4,10 +4,12 @@ Todo acesso ao Windows que não seja desenho passa por aqui.
 
 - `windows.rs`: janelas abertas, identidade do app, focar e minimizar.
 - `shell.rs`: atalhos fixados, ícones, nomes e abertura de apps.
+- `monitors.rs`: monitores ligados, com o principal primeiro.
 - `events.rs`: avisos do Windows sobre janelas.
 - `appbar.rs`: espaço reservado na borda da tela.
 - `taskbar.rs`: esconder e devolver a barra do Windows; processo guardião.
 - `thumbnail.rs`: imagem de janelas minimizadas e a animação do Windows em cada janela.
+- `toast.rs`: avisos do Windows, escondidos enquanto a ilha os mostra, e o clique repassado a eles.
 - `autostart.rs`: atalho que abre o programa junto com o Windows.
 
 Serviços da barra (`power`, `network`, `audio`, `brightness`, `media`, `bluetooth`, `appearance`, `notifications`, `tray`, `trash`) seguem o mesmo contrato:

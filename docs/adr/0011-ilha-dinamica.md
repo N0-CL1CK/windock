@@ -15,5 +15,5 @@ A ilha cresce para fora da barra, que tem altura fixa e reserva espaço na tela.
 ## Consequências
 
 - A animação não redimensiona nada.
-- O indicador de som redesenha 10 vezes por segundo enquanto toca música. Sem música, a ilha não desenha.
+- O indicador de som redesenha na taxa do monitor enquanto toca música. Sem música, a ilha não desenha.
 - O Windows continua mostrando os próprios avisos de volume e de notificação.

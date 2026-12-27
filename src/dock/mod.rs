@@ -12,7 +12,7 @@ use crate::{
     lamp,
     platform::{
         appbar::{AppBar, Edge},
-        appearance, events, shell, taskbar, thumbnail, trash, windows as apps,
+        appearance, events, shell, taskbar, thumbnail, toast, trash, windows as apps,
     },
     popover::{self, Panel},
     render::{Style, Surface},
@@ -103,7 +103,8 @@ struct Dock {
     canvas: HWND,
     input: HWND,
     /// Barra superior.
-    bar: HWND,
+    /// Janelas que o guardião conhece: a de entrada e as barras superiores.
+    guarded: Vec<HWND>,
     appbar: AppBar,
     config: Config,
     monitor: HMONITOR,
@@ -139,8 +140,8 @@ struct Dock {
     last_frame: Option<Instant>,
 }
 
-/// Abre a dock. `bar` é a barra superior, que também reserva espaço na tela.
-pub fn open(config: Config, bar: HWND) -> Result<()> {
+/// Abre a dock. As barras superiores já precisam existir.
+pub fn open(config: Config) -> Result<()> {
     unsafe {
         let canvas = create_window(
             w!("MacosGuiDockCanvas"),
@@ -154,7 +155,7 @@ pub fn open(config: Config, bar: HWND) -> Result<()> {
         let mut dock = Dock {
             canvas,
             input,
-            bar,
+            guarded: reserving(input),
             appbar: AppBar::new(input, Edge::Bottom, MSG_APPBAR),
             config,
             monitor: HMONITOR::default(),
@@ -180,7 +181,7 @@ pub fn open(config: Config, bar: HWND) -> Result<()> {
             last_frame: None,
         };
         dock.sync_windows();
-        if let Err(error) = taskbar::start_guard(&[input, bar]) {
+        if let Err(error) = taskbar::start_guard(&dock.guarded) {
             eprintln!("guardião não iniciado: {error}");
         }
         dock.apply_taskbar();
@@ -242,6 +243,11 @@ pub fn toggle_taskbar() {
 /// Acessa a dock, exceto se ela já estiver em uso mais acima na pilha.
 fn with_dock<T>(action: impl FnOnce(&mut Dock) -> T) -> Option<T> {
     DOCK.with(|cell| cell.try_borrow_mut().ok()?.as_mut().map(action))
+}
+
+/// As janelas que reservam espaço na tela.
+fn reserving(input: HWND) -> Vec<HWND> {
+    [vec![input], crate::bar::windows()].concat()
 }
 
 fn create_window(class: PCWSTR, proc: Proc, style: WINDOW_EX_STYLE) -> Result<HWND> {
@@ -403,7 +409,7 @@ impl Dock {
 
     /// Recalcula posição e tamanho e recria tudo o que depende da GPU.
     fn rebuild(&mut self) -> Result<()> {
-        crate::bar::check_geometry();
+        self.check_bars();
         self.geometry = self.read_geometry()?;
         let Geometry { screen, bottom, dpi } = self.geometry;
         self.scale = dpi as f32 / 96.0;
@@ -447,11 +453,25 @@ impl Dock {
 
     /// Só recria se algo mudou: os avisos do Windows são bem mais frequentes que as mudanças.
     fn check_geometry(&mut self) {
-        crate::bar::check_geometry();
+        self.check_bars();
         let current = self.read_geometry();
         if self.surface.is_none() || current.is_ok_and(|geometry| geometry != self.geometry) {
             self.rebuild_or_retry();
         }
+    }
+
+    /// Um monitor novo traz uma barra que o guardião ainda não conhece.
+    fn check_bars(&mut self) {
+        crate::bar::check_geometry();
+        let windows = reserving(self.input);
+        if windows == self.guarded {
+            return;
+        }
+        if let Err(error) = taskbar::start_guard(&windows) {
+            eprintln!("guardião não trocado: {error}");
+        }
+        self.guarded = windows;
+        self.apply_taskbar();
     }
 
     // --- Barra de tarefas ---
@@ -460,7 +480,7 @@ impl Dock {
         self.taskbar_hidden = self.config.dock.replace_taskbar && !self.taskbar_requested;
         if !self.taskbar_hidden {
             taskbar::restore();
-        } else if let Err(error) = taskbar::hide(&[self.input, self.bar]) {
+        } else if let Err(error) = taskbar::hide(&self.guarded) {
             eprintln!("barra de tarefas mantida: {error}");
             self.taskbar_hidden = false;
         }
@@ -481,6 +501,7 @@ impl Dock {
         self.taskbar_hidden = false;
         taskbar::restore();
         thumbnail::restore_transitions();
+        toast::restore();
     }
 
     // --- Animação ---
@@ -869,7 +890,9 @@ impl Dock {
         let hidden = apps::fullscreen_on(self.monitor);
         if hidden != self.hidden {
             self.hidden = hidden;
-            crate::bar::set_hidden(hidden);
+            if hidden {
+                popover::close();
+            }
             self.cursor = None;
             self.dirty = true;
             let command = if hidden { SW_HIDE } else { SW_SHOWNOACTIVATE };
@@ -878,6 +901,7 @@ impl Dock {
                 let _ = ShowWindow(self.input, command);
             }
         }
+        crate::bar::check_fullscreen();
         crate::bar::uncover(self.items.iter().flat_map(|item| item.windows.iter().copied()));
     }
 

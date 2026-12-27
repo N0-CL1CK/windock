@@ -24,6 +24,7 @@ fn notice(id: u32) -> Notification {
     Notification {
         id,
         app: "Mensagens".into(),
+        aumid: String::new(),
         title: "Ana".into(),
         body: "Oi! Podemos marcar para amanhã às 10h?\nTenho um texto bem mais comprido aqui".into(),
         time: SystemTime::now(),
@@ -38,7 +39,14 @@ fn sound(volume: f32) -> Option<audio::State> {
 
 fn quiet() -> Data {
     let notifications = notifications::State { access: Access::Allowed, items: Vec::new() };
-    Data { track: None, sound: sound(0.5), notifications, volume_open: false, notifications_open: false }
+    Data {
+        track: None,
+        sound: sound(0.5),
+        notifications,
+        volume_open: false,
+        notifications_open: false,
+        toasts: toast::State::default(),
+    }
 }
 
 /// A ilha com dados e hora escolhidos pelo teste.
@@ -56,7 +64,7 @@ impl Sample {
     fn new() -> Self {
         let now = Instant::now();
         let mut sample = Self {
-            island: Island::new(now),
+            island: Island::new(0, now),
             data: quiet(),
             now,
             hovered: false,
@@ -105,7 +113,7 @@ fn starts_as_an_empty_pill_and_ignores_what_was_already_there() {
 
     let mut data = quiet();
     data.notifications.items = vec![notice(7)];
-    let mut island = Island::new(sample.now);
+    let mut island = Island::new(0, sample.now);
     island.update(&data, sample.now, false);
     assert!(island.alert.is_none());
 }
@@ -133,18 +141,118 @@ fn volume_shows_for_a_moment() {
 fn notification_shows_once_and_waits_for_the_mouse() {
     let mut sample = Sample::new();
     sample.data.notifications.items = vec![notice(2), notice(1)];
-    assert_eq!(sample.after(0.1), Show::Alert);
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 0 });
     assert_eq!(sample.island.alert.as_ref().unwrap().id, 2);
     sample.hovered = true;
-    assert_eq!(sample.after(4.9), Show::Alert);
+    assert_eq!(sample.after(4.9), Show::Alert { rows: 0 });
     sample.hovered = false;
-    assert_eq!(sample.after(1.0), Show::Alert);
+    assert_eq!(sample.after(1.0), Show::Alert { rows: 0 });
     assert_eq!(sample.after(0.6), Show::Idle);
     // Dispensada e devolvida pelo Windows: não é nova.
     let items = std::mem::take(&mut sample.data.notifications.items);
     sample.after(0.1);
     sample.data.notifications.items = items;
     assert_eq!(sample.after(0.1), Show::Idle);
+}
+
+/// O aviso do Windows para uma notificação de teste.
+fn toast_for(item: &Notification, buttons: &[&str], field: Option<toast::Field>) -> Toast {
+    let buttons = buttons.iter().map(|text| text.to_string()).collect();
+    Toast { title: item.title.clone(), body: item.body.clone(), buttons, field }
+}
+
+fn titled(id: u32, title: &str) -> Notification {
+    Notification { title: title.into(), ..notice(id) }
+}
+
+#[test]
+fn what_the_windows_shows_is_not_repeated() {
+    let mut sample = Sample::new();
+    let item = notice(4);
+    sample.data.toasts = toast::State { toasts: vec![toast_for(&item, &["Adiar"], None)], visible: true };
+    sample.data.notifications.items = vec![item];
+    assert_eq!(sample.after(0.1), Show::Idle);
+    sample.data.notifications.items.insert(0, titled(5, "Bia"));
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 0 });
+}
+
+#[test]
+fn buttons_stay_until_answered() {
+    let mut sample = Sample::new();
+    let call = titled(1, "Chamada");
+    sample.data.notifications.items = vec![call.clone()];
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 0 });
+    // Os botões chegam depois do texto e seguram a notificação.
+    sample.data.toasts.toasts = vec![toast_for(&call, &["Atender", "Recusar"], None)];
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 1 });
+    assert_eq!(sample.after(60.0), Show::Alert { rows: 1 });
+    // Outra passa na frente por um momento e a chamada volta.
+    sample.data.notifications.items.insert(0, titled(2, "Bia"));
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 0 });
+    assert_eq!(sample.after(5.1), Show::Idle);
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 1 });
+    // O painel aberto não esconde o que precisa de resposta.
+    sample.data.notifications_open = true;
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 1 });
+    // Atendida em outro lugar.
+    sample.data.toasts.toasts.clear();
+    assert_eq!(sample.after(0.1), Show::Idle);
+}
+
+#[test]
+fn typing_is_not_interrupted() {
+    let mut sample = Sample::new();
+    let item = titled(1, "Ana");
+    let field = toast::Field { focused: true, ..Default::default() };
+    sample.data.toasts.toasts = vec![toast_for(&item, &["Curtir"], Some(field))];
+    sample.data.notifications.items = vec![item];
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 2 });
+    sample.data.notifications.items.insert(0, titled(2, "Bia"));
+    assert_eq!(sample.after(0.1), Show::Alert { rows: 2 });
+}
+
+/// Grava `target/snapshots/ilha-botoes.png` e `ilha-resposta.png` e clica em cada parte.
+#[test]
+fn actions_can_be_clicked() {
+    let folder = std::path::Path::new("target/snapshots");
+    std::fs::create_dir_all(folder).unwrap();
+    let press = |buttons: &[&str], field: Option<toast::Field>, name: &str, clicks: &[(f32, f32)]| {
+        clicks
+            .iter()
+            .map(|&(x, y)| {
+                let mut sample = Sample::new();
+                let item = notice(1);
+                sample.data.toasts.toasts = vec![toast_for(&item, buttons, field.clone())];
+                sample.data.notifications.items = vec![item];
+                let path = folder.join(format!("ilha-{name}.png"));
+                snapshot(&mut sample, CANVAS, true, &[Input::default(); 40], &path);
+                let clicked = folder.join("ilha-clique.png");
+                snapshot(&mut sample, CANVAS, true, &[click(x, y)], &clicked);
+                match sample.requests.pop() {
+                    Some(Request::Press(_, part)) => Some(part),
+                    Some(Request::Open(_)) => panic!("abriu o programa em vez de {x} {y}"),
+                    _ => None,
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    let row = TOP + ALERT + 10.0;
+    let parts = press(
+        &["Atender", "Recusar"],
+        None,
+        "botoes",
+        &[(-80.0, row), (80.0, row), (156.0, 25.0), (0.0, row)],
+    );
+    assert_eq!(parts, [Some(Part::Button(0)), Some(Part::Button(1)), Some(Part::Close), None]);
+    let field = toast::Field {
+        hint: "Responder...".into(),
+        text: "Pode ser às 10h, combinado! Levo os documentos e chego um pouco antes".into(),
+        focused: true,
+        send: Some(true),
+    };
+    let clicks = [(-80.0, row), (150.0, row), (0.0, row + ROW)];
+    let parts = press(&["Curtir"], Some(field), "resposta", &clicks);
+    assert_eq!(parts, [Some(Part::Field), Some(Part::Send), Some(Part::Button(0))]);
 }
 
 #[test]
@@ -204,7 +312,7 @@ fn screens() {
     assert_eq!(shot(&mut sample, "controles", &open), Show::Player);
     // Pausar não fecha os controles; clicar fora dos botões fecha.
     assert_eq!(shot(&mut sample, "controles", &[click(0.0, 88.0)]), Show::Player);
-    assert_eq!(sample.requests, [Request::Media(Action::TogglePlay)]);
+    assert!(matches!(sample.requests[..], [Request::Media(Action::TogglePlay)]));
     assert_eq!(shot(&mut sample, "abrindo", &[click(100.0, 30.0), at(0.0, 10.0)]), Show::Music);
     // Fecham sozinhos quando o mouse sai.
     assert_eq!(shot(&mut sample, "controles", &open), Show::Player);
@@ -212,7 +320,7 @@ fn screens() {
 
     sample.requests.clear();
     sample.data.notifications.items = vec![notice(9)];
-    assert_eq!(shot(&mut sample, "aviso", &still), Show::Alert);
+    assert_eq!(shot(&mut sample, "aviso", &still), Show::Alert { rows: 0 });
     assert_eq!(shot(&mut sample, "fechando", &[click(0.0, 30.0)]), Show::Music);
-    assert_eq!(sample.requests, [Request::OpenNotifications]);
+    assert!(matches!(&sample.requests[..], [Request::Open(item)] if item.id == 9));
 }

@@ -6,6 +6,7 @@ pub mod bluetooth;
 pub mod brightness;
 pub mod events;
 pub mod media;
+pub mod monitors;
 pub mod network;
 pub mod notifications;
 pub mod power;
@@ -13,6 +14,7 @@ pub mod shared;
 pub mod shell;
 pub mod taskbar;
 pub mod thumbnail;
+pub mod toast;
 pub mod trash;
 pub mod tray;
 pub mod windows;
@@ -27,6 +29,7 @@ pub fn start_services() {
     media::start();
     bluetooth::start();
     notifications::start();
+    toast::start();
     tray::start();
     trash::start();
 }

@@ -3,6 +3,7 @@
 use super::{
     shared::Shared,
     shell::{self, IconPixels},
+    toast,
     tray::Burst,
 };
 use std::{
@@ -36,6 +37,8 @@ pub enum Access {
 pub struct Notification {
     pub id: u32,
     pub app: String,
+    /// Identidade do programa; vazia se ele não se identifica.
+    pub aumid: String,
     pub title: String,
     pub body: String,
     pub time: SystemTime,
@@ -201,7 +204,11 @@ fn watch() {
     let mut again: Option<Instant> = None;
     let mut publish = |listener| {
         if let Some(state) = read(listener, &mut logos) {
+            let changed = STATE.get().access != state.access;
             STATE.set(state);
+            if changed {
+                toast::refresh();
+            }
         }
     };
     publish(&listener);
@@ -294,6 +301,7 @@ fn parse(item: &UserNotification, logos: &mut Logos) -> Result<Notification> {
         time: system_time(item.CreationTime()?.universal_time),
         icon_key: format!("notif:{aumid}"),
         icon,
+        aumid,
     })
 }
 

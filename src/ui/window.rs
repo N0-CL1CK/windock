@@ -158,7 +158,10 @@ pub fn set_bounds(hwnd: HWND, rect: RECT, scale: f32) {
         (host.rect, host.scale) = (rect, scale);
         changed
     });
-    if changed == Some(true) {
+    // O Windows move por conta própria as janelas de um monitor desligado.
+    let mut actual = RECT::default();
+    let moved = unsafe { GetWindowRect(hwnd, &mut actual) }.is_ok() && actual != rect;
+    if changed == Some(true) || moved {
         place(hwnd, rect);
     }
 }
@@ -167,10 +170,6 @@ fn place(hwnd: HWND, rect: RECT) {
     let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
     let flags = SWP_NOACTIVATE | SWP_NOZORDER;
     let _ = unsafe { SetWindowPos(hwnd, None, rect.left, rect.top, width, height, flags) };
-}
-
-pub fn bounds(hwnd: HWND) -> Option<(RECT, f32)> {
-    with_host(hwnd, |host| (host.rect, host.scale))
 }
 
 pub fn show(hwnd: HWND, visible: bool) {

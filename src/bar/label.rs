@@ -33,8 +33,8 @@ struct Hover {
 thread_local! {
     static HOVER: RefCell<Option<Hover>> = const { RefCell::new(None) };
     static TEXT: RefCell<String> = const { RefCell::new(String::new()) };
-    /// A janela e se ela está à vista.
-    static WINDOW: Cell<Option<(isize, bool)>> = const { Cell::new(None) };
+    /// A janela, uma só para todas as barras, e a barra que a mostra agora.
+    static WINDOW: Cell<Option<(isize, Option<usize>)>> = const { Cell::new(None) };
 }
 
 /// Dá nome ao ícone desenhado em `area`.
@@ -102,7 +102,7 @@ pub struct Label {
 
 impl Label {
     /// Chamada no fim do desenho da barra, depois que os trechos deram nome aos ícones.
-    pub fn ui(&mut self, ui: &mut Ui<'_>) {
+    pub fn ui(&mut self, ui: &mut Ui<'_>, bar: usize) {
         let hover = HOVER.take().filter(|_| !popover::any_open());
         let (visible, wait) = self.timing.update(hover.as_ref(), Instant::now());
         if let Some(wait) = wait {
@@ -111,24 +111,24 @@ impl Label {
         }
         let Some(hover) = hover.filter(|_| visible) else {
             self.placed = None;
-            return hide();
+            return hide(bar);
         };
         let place = (hover.text, (hover.center * ui.scale()) as i32);
-        if self.placed.as_ref() == Some(&place) && is_shown() {
+        if self.placed.as_ref() == Some(&place) && is_shown(bar) {
             return;
         }
         let width = ui.measure(&place.0, ui.style(12.0), MAX_TEXT).0.ceil().min(MAX_TEXT) + 2.0 * PADDING;
-        show(&place.0, place.1, width);
+        show(bar, &place.0, place.1, width);
         self.placed = Some(place);
     }
 }
 
-fn is_shown() -> bool {
-    WINDOW.get().is_some_and(|(_, shown)| shown)
+fn is_shown(bar: usize) -> bool {
+    WINDOW.get().is_some_and(|(_, shown_by)| shown_by == Some(bar))
 }
 
-fn show(text: &str, center: i32, width: f32) {
-    let Some((bar, scale)) = super::bounds() else { return };
+fn show(bar: usize, text: &str, center: i32, width: f32) {
+    let Some((rect, scale)) = super::bounds(bar) else { return };
     let window = match WINDOW.get() {
         Some((window, _)) => HWND(window as _),
         None => match ui::create(Kind::Overlay, Box::new(Pill)) {
@@ -137,15 +137,16 @@ fn show(text: &str, center: i32, width: f32) {
         },
     };
     TEXT.set(text.to_owned());
-    ui::set_bounds(window, place(bar, center, width, scale), scale);
+    ui::set_bounds(window, place(rect, center, width, scale), scale);
     ui::show(window, true);
-    WINDOW.set(Some((window.0 as isize, true)));
+    WINDOW.set(Some((window.0 as isize, Some(bar))));
 }
 
-/// Esconde a etiqueta. A barra também chama ao sumir, porque deixa de ser desenhada.
-pub fn hide() {
-    if let Some((window, true)) = WINDOW.get() {
-        WINDOW.set(Some((window, false)));
+/// Esconde a etiqueta, se for desta barra: as outras redesenham sem mouse e não podem apagá-la.
+/// A barra também chama ao sumir, porque deixa de ser desenhada.
+pub fn hide(bar: usize) {
+    if let Some((window, _)) = WINDOW.get().filter(|_| is_shown(bar)) {
+        WINDOW.set(Some((window, None)));
         ui::show(HWND(window as _), false);
     }
 }

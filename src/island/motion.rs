@@ -34,11 +34,13 @@ impl Spring {
     }
 }
 
-/// Altura, de 0 a 1, de cada barra do indicador de som depois de `seconds` tocando.
-pub fn levels(seconds: f32) -> [f32; 4] {
-    [(5.1, 0.0), (7.3, 1.1), (6.2, 2.6), (8.4, 4.0)].map(|(speed, shift)| {
-        let wave = (seconds * speed + shift).sin() * (seconds * speed * 0.37 + shift).cos();
-        0.3 + 0.7 * wave.abs()
+/// Altura, de 0 a 1, de cada barra do indicador de som depois de `seconds` tocando. `beat` vai de 0,
+/// com as barras baixas e paradas, a 1. Duas ondas somadas: sem bicos e sem repetição aparente.
+pub fn levels(seconds: f32, beat: f32) -> [f32; 4] {
+    const REST: f32 = 0.2;
+    [(8.2, 0.0), (10.9, 1.9), (9.4, 3.7), (12.1, 5.2)].map(|(speed, shift)| {
+        let (fast, slow) = ((seconds * speed + shift).sin(), (seconds * speed * 0.43 + 2.0 * shift).sin());
+        REST + (1.0 - REST) * beat * (0.5 + 0.3 * fast + 0.2 * slow)
     })
 }
 
@@ -62,9 +64,14 @@ mod tests {
     }
 
     #[test]
-    fn levels_stay_in_range() {
-        for step in 0..500 {
-            assert!(levels(step as f32 * 0.1).iter().all(|level| (0.3..=1.0).contains(level)));
+    fn levels_move_smoothly_in_range() {
+        const FRAME: f32 = 1.0 / 60.0;
+        for step in 0..3000 {
+            let (now, next) = (levels(step as f32 * FRAME, 1.0), levels((step + 1) as f32 * FRAME, 1.0));
+            assert!(now.iter().all(|level| (0.2..=1.0).contains(level)));
+            // Nenhum salto visível entre dois quadros.
+            assert!(now.iter().zip(next).all(|(now, next)| (now - next).abs() < 0.08));
         }
+        assert_eq!(levels(3.0, 0.0), [0.2; 4]);
     }
 }

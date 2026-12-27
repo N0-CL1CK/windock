@@ -1,6 +1,7 @@
 //! Inicialização e loop de mensagens de todas as janelas.
 
 use crate::{bar, config::Config, dock, lamp, platform, render, ui};
+use std::time::{Duration, Instant};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::Result;
 
@@ -10,9 +11,9 @@ pub fn run() -> Result<()> {
         Config::default()
     });
     render::set_font(&config.appearance.font);
-    let bar = bar::create(&config.bar)?;
+    bar::create(&config.bar)?;
     platform::start_services();
-    dock::open(config, bar)?;
+    dock::open(config)?;
     message_loop();
     // Nesta ordem e antes de sair da thread: liberados só no fim dela, os objetos gráficos derrubam
     // o programa.
@@ -26,8 +27,11 @@ pub fn run() -> Result<()> {
 
 /// Atende as janelas até o programa ser encerrado.
 pub fn message_loop() {
+    /// Bem menos que um quadro em qualquer monitor.
+    const TOO_FAST: Duration = Duration::from_millis(2);
     let mut message = MSG::default();
     loop {
+        let started = Instant::now();
         unsafe {
             if !dock::animating() && !lamp::animating() && !ui::needs_frame() {
                 // Dorme até o próximo aviso do Windows.
@@ -46,5 +50,9 @@ pub fn message_loop() {
         dock::frame();
         lamp::frame();
         ui::frame();
+        // Quem dita o ritmo é o monitor. Com ele desligado nada espera, e o laço correria solto.
+        if (dock::animating() || lamp::animating() || ui::needs_frame()) && started.elapsed() < TOO_FAST {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }

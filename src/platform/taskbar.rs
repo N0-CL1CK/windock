@@ -4,13 +4,13 @@
 //! devolve a barra e o espaço reservado. O estado original fica em um arquivo, para que a
 //! restauração seja possível mesmo se os dois processos forem mortos juntos.
 
-use super::{appbar::AppBar, thumbnail};
+use super::{appbar::AppBar, thumbnail, toast};
 use std::{
     io,
     os::windows::process::CommandExt,
     path::PathBuf,
-    process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    process::{Child, Command, Stdio},
+    sync::{Mutex, PoisonError},
     time::Duration,
 };
 use windows::Win32::{
@@ -24,7 +24,7 @@ use windows::core::{PCWSTR, w};
 pub const DOCK_MUTEX: PCWSTR = w!("Local\\MacosGuiDock");
 pub const GUARD_ARGUMENT: &str = "--guard";
 
-static GUARDED: AtomicBool = AtomicBool::new(false);
+static GUARD: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Guarda o estado original e a janela da dock. A presença do arquivo indica que a barra precisa ser restaurada.
 fn marker() -> PathBuf {
@@ -79,7 +79,7 @@ fn release_all(windows: &[isize]) {
 
 /// Só esconde a barra depois de garantir que ela pode ser restaurada.
 pub fn hide(windows: &[HWND]) -> io::Result<()> {
-    if !GUARDED.load(Ordering::Relaxed) {
+    if GUARD.lock().unwrap_or_else(PoisonError::into_inner).is_none() {
         return Err(io::Error::other("o guardião não está ativo"));
     }
     let marker = marker();
@@ -124,15 +124,17 @@ pub fn restore() {
 /// Restauração manual, para quando a dock e o guardião foram mortos juntos.
 pub fn emergency_restore() {
     thumbnail::restore_transitions();
+    toast::restore();
     if let Ok(text) = std::fs::read_to_string(marker()) {
         release_all(&parse_marker(&text).1);
         restore();
     }
 }
 
-/// `windows` são as janelas que reservam espaço na tela.
+/// `windows` são as janelas que reservam espaço na tela. Chamada de novo quando surge outra: o
+/// guardião novo toma o lugar do anterior.
 pub fn start_guard(windows: &[HWND]) -> io::Result<()> {
-    Command::new(std::env::current_exe()?)
+    let guard = Command::new(std::env::current_exe()?)
         .args([GUARD_ARGUMENT, &std::process::id().to_string()])
         .args(join(windows))
         .stdin(Stdio::null())
@@ -140,7 +142,10 @@ pub fn start_guard(windows: &[HWND]) -> io::Result<()> {
         .stderr(Stdio::null())
         .creation_flags(DETACHED_PROCESS.0)
         .spawn()?;
-    GUARDED.store(true, Ordering::Relaxed);
+    let previous = GUARD.lock().unwrap_or_else(PoisonError::into_inner).replace(guard);
+    if let Some(mut previous) = previous {
+        let _ = previous.kill();
+    }
     Ok(())
 }
 
@@ -159,6 +164,7 @@ pub fn guard(dock: u32, windows: &[isize]) {
             Err(_) => {
                 restore();
                 thumbnail::restore_transitions();
+                toast::restore();
             }
         }
     }

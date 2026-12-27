@@ -29,3 +29,5 @@
 | [0009](adr/0009-janela-de-configuracoes.md) | Janela de configurações no mesmo executável | Proposto |
 | [0010](adr/0010-magic-lamp.md) | Magic lamp com a miniatura do Windows | Proposto |
 | [0011](adr/0011-ilha-dinamica.md) | Ilha dinâmica em janela própria sobre a barra | Proposto |
+| [0012](adr/0012-barra-em-cada-monitor.md) | Uma barra completa em cada monitor | Proposto |
+| [0013](adr/0013-avisos-do-windows-invisiveis.md) | Avisos do Windows invisíveis, mas vivos | Proposto |

@@ -14,6 +14,7 @@ windows-numerics = "0.101.0"
 version = "0.101.0"
 features = [
     "ApplicationModel",
+    "Data_Xml_Dom",
     "Devices_Bluetooth",
     "Devices_Enumeration",
     "Devices_Radios",
@@ -69,6 +70,11 @@ features = [
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+# Só para mandar notificações de teste.
+[dev-dependencies.windows]
+version = "0.101.0"
+features = ["Data_Xml_Dom"]
 
 [profile.release]
 lto = true

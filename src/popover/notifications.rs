@@ -3,8 +3,9 @@
 use crate::{
     platform::{
         notifications::{self, Access, Notification, State},
-        shell,
+        shell, toast,
     },
+    popover,
     ui::{Align, Rect, Style, Ui, View},
 };
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -30,6 +31,7 @@ const BODY_LINES: f32 = 3.0;
 
 #[derive(Debug, PartialEq)]
 enum Action {
+    Open(u32),
     Dismiss(u32),
     Clear,
     Settings,
@@ -50,7 +52,14 @@ impl View for Notifications {
         if !std::mem::replace(&mut self.refreshed, true) {
             notifications::refresh();
         }
-        match self.draw(ui, &notifications::state(), SystemTime::now()) {
+        let state = notifications::state();
+        match self.draw(ui, &state, SystemTime::now()) {
+            Some(Action::Open(id)) => {
+                if let Some(item) = state.items.iter().find(|item| item.id == id) {
+                    toast::open(item);
+                    popover::close();
+                }
+            }
             Some(Action::Dismiss(id)) => notifications::dismiss(id),
             Some(Action::Clear) => notifications::clear(),
             Some(Action::Settings) => shell::launch("ms-settings:privacy-notifications"),
@@ -94,8 +103,8 @@ impl Notifications {
             for (item, &height) in state.items.iter().zip(&heights) {
                 let area = Rect::new(MARGIN, y, CARD_WIDTH, height);
                 y += height + GAP;
-                if area.bottom() > list.y && area.y < list.bottom() && self.card(ui, area, item, now) {
-                    action = Some(Action::Dismiss(item.id));
+                if area.bottom() > list.y && area.y < list.bottom() {
+                    action = self.card(ui, area, item, now).or(action.take());
                 }
             }
         });
@@ -122,10 +131,10 @@ impl Notifications {
         clicked.then_some(Action::Settings)
     }
 
-    /// Informa se o botão de dispensar foi clicado.
-    fn card(&self, ui: &mut Ui<'_>, area: Rect, item: &Notification, now: SystemTime) -> bool {
+    fn card(&self, ui: &mut Ui<'_>, area: Rect, item: &Notification, now: SystemTime) -> Option<Action> {
         ui.fill(area, 10.0, ui.theme.card);
         let hovered = ui.hovered(area);
+        let clicked = ui.hot(area, 10.0);
         #[cfg(test)]
         let hovered = hovered || self.preview == Some(item.id);
 
@@ -159,7 +168,7 @@ impl Notifications {
             let (style, height) = body(ui, item);
             ui.text(Rect::new(x, y, TEXT_WIDTH, height), &item.body, style);
         }
-        dismissed
+        if dismissed { Some(Action::Dismiss(item.id)) } else { clicked.then_some(Action::Open(item.id)) }
     }
 }
 
@@ -289,6 +298,7 @@ mod tests {
         Notification {
             id,
             app: app.into(),
+            aumid: String::new(),
             title: title.into(),
             body: body.into(),
             time: now - Duration::from_secs(age),
@@ -337,10 +347,11 @@ mod tests {
                 released: true,
                 ..Default::default()
             };
-            // "Limpar tudo" e o x do primeiro cartão.
-            let events = [click(290.0, 22.0), click(WIDTH - MARGIN - 16.0, HEADER + 16.0)];
+            // "Limpar tudo", o x do primeiro cartão e o próprio cartão.
+            let dismiss = click(WIDTH - MARGIN - 16.0, HEADER + 16.0);
+            let events = [click(290.0, 22.0), dismiss, click(150.0, HEADER + 30.0)];
             let (clicked, _) = shot("cliques", Access::Allowed, &items, MAX_HEIGHT, &events, None);
-            assert_eq!(clicked.actions, [Action::Clear, Action::Dismiss(0)]);
+            assert_eq!(clicked.actions, [Action::Clear, Action::Dismiss(0), Action::Open(0)]);
         }
     }
 }
