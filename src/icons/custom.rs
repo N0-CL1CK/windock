@@ -14,19 +14,23 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// Ícone do primeiro nome que tiver um arquivo que possa ser lido. O do tema atual, como em
 /// `Brave dark.png`, vem antes do que serve para os dois.
 pub fn icon(names: &[&str], dark: bool) -> Option<IconPixels> {
-    let files: Vec<PathBuf> = std::fs::read_dir(config::icons_folder())
-        .ok()?
-        .filter_map(|entry| Some(entry.ok()?.path()))
-        .collect();
-    candidates(names, dark).iter().find_map(|name| {
-        matching(&files, name).find_map(|path| {
-            let icon = read(path);
-            if icon.is_none() {
-                eprintln!("ícone ignorado: {}", path.display());
-            }
-            icon
-        })
+    matches(&files(&config::icons_folder()), names, dark).into_iter().find_map(|path| {
+        let icon = read(path);
+        if icon.is_none() {
+            eprintln!("ícone ignorado: {}", path.display());
+        }
+        icon
     })
+}
+
+pub fn files(folder: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    entries.filter_map(|entry| Some(entry.ok()?.path())).collect()
+}
+
+/// Os arquivos que servem para esses nomes, por preferência.
+pub fn matches<'a>(files: &'a [PathBuf], names: &[&str], dark: bool) -> Vec<&'a PathBuf> {
+    candidates(names, dark).iter().flat_map(|name| matching(files, name)).collect()
 }
 
 fn candidates(names: &[&str], dark: bool) -> Vec<String> {
@@ -42,14 +46,18 @@ fn matching<'a>(files: &'a [PathBuf], name: &str) -> impl Iterator<Item = &'a Pa
         .filter(move |path| path.file_stem().is_some_and(|s| s.to_string_lossy().to_lowercase() == name))
 }
 
-fn read(path: &Path) -> Option<IconPixels> {
-    let pixels = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-        "png" => render::decode(&std::fs::read(path).ok()?, MAX_PIXELS)?,
-        "icns" => render::decode(largest_png(&std::fs::read(path).ok()?)?, MAX_PIXELS)?,
-        "ico" => return shell::icon(path.to_str()?, 256),
-        _ => return None,
-    };
-    Some(shell::fit(pixels))
+pub fn read(path: &Path) -> Option<IconPixels> {
+    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "png" => png(&std::fs::read(path).ok()?),
+        "icns" => png(largest_png(&std::fs::read(path).ok()?)?),
+        "ico" => shell::icon(path.to_str()?, 256),
+        _ => None,
+    }
+}
+
+/// Também lê os outros formatos de imagem que o Windows conhece.
+pub fn png(content: &[u8]) -> Option<IconPixels> {
+    render::decode(content, MAX_PIXELS).map(shell::fit)
 }
 
 /// A maior imagem de um `.icns`, o formato de ícones do Mac: blocos com tipo, tamanho e

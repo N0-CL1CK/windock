@@ -41,7 +41,8 @@ pub fn empty() {
     });
 }
 
-fn read() -> bool {
+/// Consulta o Windows na hora. Pode levar quase um segundo.
+pub fn read() -> bool {
     let mut info = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
     let result = unsafe { SHQueryRecycleBinW(None, &mut info) };
     #[cfg(test)]

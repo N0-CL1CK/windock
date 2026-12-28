@@ -1,11 +1,13 @@
 # Estado atual
 
-Atualizado em 2026-12-27. Etapas 1 a 5 concluídas.
+Atualizado em 2026-12-28. Etapas 1 a 5 concluídas.
 
 ## Funciona
 
 - **Dock:** ampliação, menu, fixar, arrastar, ocultação automática e espaço reservado. A dock e o menu acompanham o tema claro ou escuro.
 - **Ícones próprios:** PNG, ICO ou ICNS na pasta `icons`, com o nome do app e, se quiser, um para cada tema.
+- **Ícones próprios no Windows:** opção, desligada por padrão, que leva os mesmos ícones aos atalhos do usuário e à Lixeira, e troca também Este Computador, os discos e as pastas do usuário, com desenhos do projeto. Acompanha o tema, refaz a troca quando um instalador recria o atalho e devolve os originais ao desligar.
+- **Ícone de todas as pastas:** opção à parte, que pede administrador, vale para todas as contas e reinicia o Explorador.
 - **Magic lamp:** ao minimizar a janela ativa de qualquer forma e ao restaurar clicando na dock.
 - **Lixeira:** esvaziar pelo menu, com a pergunta do Windows. O ícone acompanha cheia ou vazia.
 - **Barra superior:** uma em cada monitor, com menu do sistema, app ativo, bandeja, rede, som, notificações e relógio. Some no monitor que tiver um app em tela cheia e desce as janelas cujo título ficou sob ela. Parar o mouse sobre um ícone mostra o nome dele.
@@ -33,7 +35,7 @@ Atualizado em 2026-12-27. Etapas 1 a 5 concluídas.
 - Início em um login real do Windows (o atalho foi testado aberto à mão).
 - Bateria, Wi-Fi, Bluetooth e tela de notebook: o computador de desenvolvimento não tem.
 - Clique esquerdo nos ícones da bandeja (o direito foi testado).
-- Reinício do Explorer: a dock só com aviso simulado; a bandeja não foi testada.
+- Bandeja depois de um reinício do Explorer (a dock, as barras e a barra escondida foram conferidas).
 
 ## Limitações conhecidas
 
@@ -49,6 +51,9 @@ Atualizado em 2026-12-27. Etapas 1 a 5 concluídas.
 - Restaurar por Alt+Tab não tem efeito. Minimizar tudo (Win+M) só anima a janela ativa.
 - Com o magic lamp ligado, maximizar e fechar ficam sem a animação do Windows.
 - A janela de configurações não é operável só pelo teclado.
+- O ícone de todas as pastas não acompanha o tema nem uma imagem nova: é preciso desligar e ligar a opção.
+- Ao desligar as opções de ícones, algum ícone antigo pode continuar na tela por um tempo: o usuário viu isso uma vez, com o registro e os atalhos já desfeitos, e sumiu depois. Causa não encontrada.
+- Ícones próprios não chegam a arquivos `.exe`, a apps da Microsoft Store, a atalhos de todos os usuários (exigem administrador), a atalhos `.url` nem aos ligados a um instalador MSI.
 - Fundo sem desfoque.
 - Memória privada em torno de 90 MB (placa NVIDIA), acima da meta de 40 MB. Causa não investigada.
 

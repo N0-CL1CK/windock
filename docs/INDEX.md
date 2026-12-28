@@ -5,6 +5,7 @@
 | O que funciona, o que falta e o próximo passo | [STATE.md](STATE.md) |
 | Campos do arquivo de configuração | [CONFIG.md](CONFIG.md) |
 | Regras da dock (layout, itens, cliques) | [../src/dock/CLAUDE.md](../src/dock/CLAUDE.md) |
+| Regras dos ícones próprios, na dock e no Windows | [../src/icons/CLAUDE.md](../src/icons/CLAUDE.md) |
 | Regras da integração com o Windows | [../src/platform/CLAUDE.md](../src/platform/CLAUDE.md) |
 | Regras da barra superior | [../src/bar/CLAUDE.md](../src/bar/CLAUDE.md) |
 | Regras da ilha dinâmica | [../src/island/CLAUDE.md](../src/island/CLAUDE.md) |
@@ -31,3 +32,4 @@
 | [0011](adr/0011-ilha-dinamica.md) | Ilha dinâmica em janela própria sobre a barra | Proposto |
 | [0012](adr/0012-barra-em-cada-monitor.md) | Uma barra completa em cada monitor | Proposto |
 | [0013](adr/0013-avisos-do-windows-invisiveis.md) | Avisos do Windows invisíveis, mas vivos | Proposto |
+| [0014](adr/0014-icones-proprios-no-windows.md) | Ícones próprios nos atalhos, nas pastas e na Lixeira | Proposto |

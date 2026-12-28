@@ -6,8 +6,8 @@ use toml::{Table, Value};
 use windows::Win32::{
     Foundation::WAIT_OBJECT_0,
     Storage::FileSystem::{
-        FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FindFirstChangeNotificationW,
-        FindNextChangeNotification,
+        FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
+        FindFirstChangeNotificationW, FindNextChangeNotification,
     },
     System::Threading::{INFINITE, WaitForSingleObject},
 };
@@ -25,11 +25,12 @@ pub struct Config {
 #[serde(default)]
 pub struct AppearanceConfig {
     pub font: String,
+    pub windows_icons: bool,
 }
 
 impl Default for AppearanceConfig {
     fn default() -> Self {
-        Self { font: "Segoe UI".into() }
+        Self { font: "Segoe UI".into(), windows_icons: false }
     }
 }
 
@@ -176,7 +177,7 @@ pub fn fonts_folder() -> PathBuf {
     path().with_file_name("fonts")
 }
 
-/// Pasta com os ícones que o usuário escolheu para a dock.
+/// Pasta com os ícones que o usuário escolheu.
 pub fn icons_folder() -> PathBuf {
     path().with_file_name("icons")
 }
@@ -186,13 +187,14 @@ pub fn folder() -> PathBuf {
     path().parent().map(PathBuf::from).unwrap_or_default()
 }
 
-/// Cria `folder`, se faltar, e chama `changed` quando algo muda nela.
+/// Cria `folder`, se faltar, e chama `changed` quando algo muda nela ou, com `deep`, nas subpastas.
 /// A thread fica bloqueada no sistema, sem consumir CPU.
-pub fn watch(folder: PathBuf, changed: impl Fn() + Send + 'static) {
+pub fn watch(folder: PathBuf, deep: bool, changed: impl Fn() + Send + 'static) {
     std::thread::spawn(move || unsafe {
         let _ = std::fs::create_dir_all(&folder);
-        let filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE;
-        let Ok(handle) = FindFirstChangeNotificationW(&HSTRING::from(folder.as_path()), false, filter) else {
+        let filter =
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE;
+        let Ok(handle) = FindFirstChangeNotificationW(&HSTRING::from(folder.as_path()), deep, filter) else {
             return;
         };
         while WaitForSingleObject(handle, INFINITE) == WAIT_OBJECT_0 {

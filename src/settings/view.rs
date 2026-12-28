@@ -3,6 +3,7 @@
 use super::CHANGED;
 use crate::{
     config::{self, AppearanceConfig, Config},
+    icons::all_folders,
     platform::autostart,
     render::{font_available, set_font},
     ui::{Align, Rect, Style, TITLE_BAR, Ui, View, color},
@@ -46,6 +47,8 @@ pub struct Settings {
     error: Option<String>,
     changed_at: Option<Instant>,
     autostart: bool,
+    /// Todas as pastas usam o ícone próprio.
+    all_folders: bool,
     confirming_reset: bool,
     /// A fonte da Apple está disponível neste computador.
     apple_font: bool,
@@ -55,6 +58,7 @@ impl Settings {
     pub fn open() -> Self {
         let mut settings = Self::new(Config::default(), autostart::enabled());
         settings.apple_font = font_available(APPLE_FONT);
+        settings.all_folders = all_folders::enabled();
         settings.reload();
         settings
     }
@@ -68,6 +72,7 @@ impl Settings {
             error: None,
             changed_at: None,
             autostart,
+            all_folders: false,
             confirming_reset: false,
             apple_font: false,
         }
@@ -112,7 +117,7 @@ impl Settings {
             Tab::Dock => dock(&mut form, &mut self.config),
             Tab::Bar => bar(&mut form, &mut self.config),
             Tab::General => {
-                form.card(2 + self.apple_font as usize);
+                form.card(4 + self.apple_font as usize);
                 let mut enabled = self.autostart;
                 form.switch("Abrir junto com o Windows", "", &mut enabled, true);
                 if enabled != self.autostart {
@@ -126,6 +131,15 @@ impl Settings {
                     if apple != (font == APPLE_FONT) {
                         *font = if apple { APPLE_FONT.into() } else { AppearanceConfig::default().font };
                     }
+                }
+                let hint = "Atalhos, discos, Downloads, Lixeira...; desligar desfaz";
+                let icons = &mut self.config.appearance.windows_icons;
+                form.switch("Usar meus ícones no Windows", hint, icons, true);
+                let mut folders = self.all_folders;
+                let hint = "Pede administrador e fecha as janelas do Explorador";
+                form.switch("Trocar o ícone de todas as pastas", hint, &mut folders, true);
+                if folders != self.all_folders {
+                    request = Some(Request::AllFolders(folders));
                 }
                 if form.reset(&mut self.confirming_reset) {
                     self.config = Config::default();
@@ -150,6 +164,7 @@ impl Settings {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Request {
     Autostart(bool),
+    AllFolders(bool),
     OpenFile,
     StartOver,
 }
@@ -165,6 +180,10 @@ impl View for Settings {
             Some(Request::Autostart(enabled)) => {
                 self.error = autostart::set(enabled).err();
                 self.autostart = autostart::enabled();
+            }
+            Some(Request::AllFolders(on)) => {
+                self.error = all_folders::set(on).err();
+                self.all_folders = all_folders::enabled();
             }
             Some(Request::OpenFile) => drop(Command::new("notepad.exe").arg(config::path()).spawn()),
             Some(Request::StartOver) => match config::set_aside() {
@@ -385,22 +404,25 @@ mod tests {
             view.0.apple_font = true;
             view.0.tab = Tab::General;
             view.0.config.appearance.font = "Outra".into();
-            let height = first + 3.0 * ROW + MARGIN;
+            let height = first + 5.0 * ROW + MARGIN;
             shot(&mut view, height, &[Input::default()], "geral-fonte");
             assert_eq!(view.0.config.appearance.font, "Outra");
             shot(&mut view, height, &[click(60.0, first + 1.5 * ROW)], "geral-fonte");
             assert_eq!(view.0.config.appearance.font, APPLE_FONT);
             view.0.apple_font = false;
 
-            let general = first + 2.0 * ROW + MARGIN;
-            let button = click(370.0, first + 1.5 * ROW);
+            let general = first + 4.0 * ROW + MARGIN;
+            let button = click(370.0, first + 3.5 * ROW);
             view.0.tab = Tab::General;
+            shot(&mut view, general, &[click(60.0, first + 1.5 * ROW)], "geral");
+            assert!(view.0.config.appearance.windows_icons);
+            shot(&mut view, general, &[click(60.0, first + 2.5 * ROW)], "geral");
             shot(&mut view, general, &[button, button], "geral");
             assert!(!view.0.confirming_reset && view.0.config != Config::default());
             shot(&mut view, general, &[button], "geral-confirmar");
-            shot(&mut view, general, &[click(270.0, first + 1.5 * ROW), click(60.0, first + 20.0)], "geral");
+            shot(&mut view, general, &[click(270.0, first + 3.5 * ROW), click(60.0, first + 20.0)], "geral");
             assert_eq!(view.0.config, Config::default());
-            assert_eq!(view.1, [Request::Autostart(false)]);
+            assert_eq!(view.1, [Request::AllFolders(true), Request::Autostart(false)]);
 
             view.0.broken = Some("TOML parse error at line 2, column 9\ninvalid string".into());
             let height = TITLE_BAR + 148.0 + MARGIN;

@@ -1,6 +1,5 @@
 //! Janelas, mensagens e animação da dock.
 
-mod custom;
 mod items;
 mod layout;
 mod menu;
@@ -9,7 +8,7 @@ mod view;
 
 use crate::{
     config::{self, Config},
-    lamp,
+    icons, lamp,
     platform::{
         appbar::{AppBar, Edge},
         appearance, events, shell, taskbar, thumbnail, toast, trash, windows as apps,
@@ -191,6 +190,7 @@ pub fn open(config: Config) -> Result<()> {
         let _ = ShowWindow(canvas, SW_SHOWNOACTIVATE);
         let _ = ShowWindow(input, SW_SHOWNOACTIVATE);
         dock.update_visibility();
+        icons::set_enabled(dock.config.appearance.windows_icons);
         DOCK.set(Some(dock));
 
         events::subscribe(events::Messages {
@@ -201,7 +201,7 @@ pub fn open(config: Config) -> Result<()> {
         });
         let target = input.0 as isize;
         for (folder, message) in [(config::folder(), MSG_CONFIG), (config::icons_folder(), MSG_ICONS)] {
-            config::watch(folder, move || {
+            config::watch(folder, false, move || {
                 let _ = PostMessageW(Some(HWND(target as _)), message, WPARAM(0), LPARAM(0));
             });
         }
@@ -498,6 +498,7 @@ impl Dock {
     fn explorer_restarted(&mut self) {
         self.appbar.forget();
         crate::bar::explorer_restarted();
+        icons::refresh();
         self.apply_taskbar();
         self.rebuild_or_retry();
     }
@@ -921,12 +922,16 @@ impl Dock {
             }
         }
         self.dirty = true;
+        icons::refresh();
     }
 
     fn reload_config(&mut self) {
         match Config::load() {
             Ok(config) if config != self.config => {
                 let taskbar_changed = config.dock.replace_taskbar != self.config.dock.replace_taskbar;
+                if config.appearance.windows_icons != self.config.appearance.windows_icons {
+                    icons::set_enabled(config.appearance.windows_icons);
+                }
                 crate::render::set_font(&config.appearance.font);
                 crate::bar::configure(&config.bar);
                 self.config = config;

@@ -4,7 +4,9 @@ Todo acesso ao Windows que não seja desenho passa por aqui.
 
 - `windows.rs`: janelas abertas, identidade do app, focar e minimizar.
 - `shell.rs`: atalhos fixados, ícones, nomes e abertura de apps.
+- `shell_icons.rs`: ícones gravados nos atalhos e no registro.
 - `monitors.rs`: monitores ligados, com o principal primeiro.
+- `explorer.rs`: reinício do Explorador, miniaturas guardadas e permissão de administrador, sempre a pedido do usuário.
 - `events.rs`: avisos do Windows sobre janelas.
 - `appbar.rs`: espaço reservado na borda da tela.
 - `taskbar.rs`: esconder e devolver a barra do Windows; processo guardião.

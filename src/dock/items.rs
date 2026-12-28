@@ -1,11 +1,11 @@
 //! Itens da dock: apps fixados, apps abertos e Lixeira.
 
 use super::{
-    custom,
     layout::Slot,
     pins::{self, Pin},
 };
 use crate::{
+    icons::custom,
     platform::{appearance, shell, trash, windows::AppIdentity},
     render::{Label, Surface},
 };

@@ -4,6 +4,7 @@ mod app;
 mod bar;
 mod config;
 mod dock;
+mod icons;
 mod island;
 mod lamp;
 mod platform;
@@ -12,6 +13,7 @@ mod render;
 mod settings;
 mod ui;
 
+use icons::all_folders;
 use platform::taskbar;
 use windows::Win32::{
     Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError},
@@ -34,6 +36,14 @@ fn main() -> Result<()> {
         // Saída de emergência, caso a dock e o guardião tenham sido mortos juntos.
         ["--restore-taskbar"] => {
             taskbar::emergency_restore();
+            return Ok(());
+        }
+        [all_folders::MACHINE_ARGUMENT, icon] => {
+            std::process::exit(if all_folders::run_machine(icon) { 0 } else { 1 });
+        }
+        [all_folders::REFRESH_ARGUMENT] => {
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
+            all_folders::run_refresh();
             return Ok(());
         }
         _ => {}
